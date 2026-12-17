@@ -47,7 +47,7 @@ export default async function handler(req, res) {
         // Un editor solo puede modificar sus programas asignados: no crea, no elimina, no toca el resto.
         const allowed = new Set(me.programas);
         const incoming = new Map(data.programas.filter(p => p && allowed.has(p.id)).map(p => [p.id, p]));
-        next = { ...stored, programas: stored.programas.map(p => incoming.has(p.id) ? { ...incoming.get(p.id), id: p.id, visible: p.visible } : p) };
+        next = { ...stored, programas: stored.programas.map(p => incoming.has(p.id) ? { ...incoming.get(p.id), id: p.id, visible: p.visible, ocultoAnios: p.ocultoAnios } : p) };
       }
       next._rev = rev + 1;
       await sql`INSERT INTO app_state (id, data, updated_at) VALUES (1, ${JSON.stringify(next)}::jsonb, now())

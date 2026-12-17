@@ -252,12 +252,12 @@ function render(){ if(!state) return;
   $('yl').textContent=year;
   const fer=Object.fromEntries(state.feriados.map(f=>[f.fecha,f.nombre]));
   const progs=state.programas;
-  const vis=progs.map((p,i)=>({p,i})).filter(o=>editing||o.p.visible!==false);
+  const vis=progs.map((p,i)=>({p,i})).filter(o=>editing||!isHid(o.p));
   // session map
   const ses={};
-  vis.filter(o=>o.p.visible!==false).forEach(({p})=>p.cohortes.forEach(c=>c.sesiones.forEach(s=>(ses[s]=ses[s]||[]).push(p.color))));
+  vis.filter(o=>!isHid(o.p)).forEach(({p})=>p.cohortes.forEach(c=>c.sesiones.forEach(s=>(ses[s]=ses[s]||[]).push(p.color))));
   let h=`<table><thead><tr><th class="mes fz" data-col="0">Mes</th>${DIAS.map((d,k)=>`<th class="fz" data-col="${k+1}">${d}</th>`).join('')}<th class="sep fz" data-col="8"></th><th class="hito fz fzlast" data-col="9" style="text-align:left;padding-left:8px">Hitos</th>`+
-    vis.map(({p,i})=>`<th class="prog ${p.visible===false?'hid':''}" title="${p.nombre}"><div class="h"><button class="eye" onclick="toggleVis(${i})" title="${p.visible===false?'Mostrar':'Ocultar'} en la vista principal">${p.visible===false?'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5 19 1 12 1 12a18.6 18.6 0 0 1 5.1-5.9M9.9 5.2A9.7 9.7 0 0 1 12 5c7 0 11 7 11 7a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M1 1l22 22"/></svg>':'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><i style="background:${p.color}"></i>${p.sigla}<button class="ed" onclick="openProg(${i})" title="Editar">✎</button></div></th>`).join('')+
+    vis.map(({p,i})=>`<th class="prog ${isHid(p)?'hid':''}" title="${p.nombre}"><div class="h"><button class="eye" onclick="toggleVis(${i})" title="${isHid(p)?'Mostrar':'Ocultar'} en ${year}">${isHid(p)?'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5 19 1 12 1 12a18.6 18.6 0 0 1 5.1-5.9M9.9 5.2A9.7 9.7 0 0 1 12 5c7 0 11 7 11 7a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M1 1l22 22"/></svg>':'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><i style="background:${p.color}"></i>${p.sigla}<button class="ed" onclick="openProg(${i})" title="Editar">✎</button></div></th>`).join('')+
     `<th class="add"><button class="plus" onclick="openProg(-1)" style="${editing&&isAdmin()?'':'display:none'}" title="Agregar programa">+</button></th></tr></thead><tbody>`;
   let lastM=-1;
   const W=weeks();
@@ -274,7 +274,7 @@ function render(){ if(!state) return;
       h+=`<td class="day fz ${k>4?'we':''} ${fer[s]?'fer':''}" data-col="${k+1}" data-d="${s}" title="${fer[s]||''}"><span class="n">${d.getDate()}</span><span class="dots">${dots}</span></td>`});
     h+=`<td class="sep fz" data-col="8"></td><td class="hito fz fzlast" data-col="9">${rec?rec.nombre:(ferW.length?ferW.map(x=>fer[x]).join(' · '):'')}</td>`;
     vis.forEach(({p,i:pi})=>{
-      let cell='';const hc=p.visible===false?'hid':'';
+      let cell='';const hc=isHid(p)?'hid':'';
       let attr='';
       for(const [ci,c] of p.cohortes.entries()){
         if(c.inicio<=wE && c.cierre>=wS){
@@ -343,7 +343,11 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';cle
 function closeOv(id){$(id).classList.remove('show')}
 $('lockb').onclick=()=>{editing=!editing;document.body.classList.toggle('edit',editing);$('lockb').classList.toggle('on',editing);render();toast(editing?'Modo edición activo':'Modo edición cerrado')};
 $('outb').onclick=async()=>{await fetch('/api/logout',{method:'POST'});location.reload()};
-function toggleVis(i){if(!isAdmin())return;const p=state.programas[i];p.visible=p.visible===false;render();save(p.visible?`${p.sigla} visible`:`${p.sigla} oculto en la vista principal`)}
+function isHid(p){return p.visible===false||(p.ocultoAnios||[]).includes(year)}
+// Ocultar/mostrar un programa solo en el año que se está viendo (p.ocultoAnios).
+function toggleVis(i){if(!isAdmin())return;const p=state.programas[i];const a=new Set(p.ocultoAnios||[]);
+  if(isHid(p)){p.visible=true;a.delete(year)}else a.add(year);
+  p.ocultoAnios=[...a].sort();render();save(isHid(p)?`${p.sigla} oculto en ${year}`:`${p.sigla} visible en ${year}`)}
 let cur=-1, fdates=[], fmods=[], fcolor=PALETTE[0];
 function openProg(i){
   if(!editing||(i<0&&!isAdmin()))return;
