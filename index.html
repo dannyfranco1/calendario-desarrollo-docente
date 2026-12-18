@@ -82,6 +82,11 @@ td.pc.clk:hover .bar{filter:brightness(.96)}
 #modp .rel a{font-size:12.5px;color:var(--accent);text-decoration:none;word-break:break-all}
 #modp .rel button{border:0;background:none;color:var(--muted);font-size:11.5px;padding:2px 0;margin-left:6px}
 #modp .ss{font-size:12px;color:var(--muted);border-top:1px solid var(--soft);padding-top:9px}
+body.edit.admin td.pc.clk{cursor:grab;touch-action:none}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+td.pc.dsrc .bar{opacity:.35}
+td.pc.dropt{box-shadow:inset 3px 0 0 var(--accent),inset -3px 0 0 var(--accent);background:rgba(43,108,176,.10)}
+#modp .acts{display:flex;gap:8px;border-top:1px solid var(--soft);padding-top:10px;margin-top:10px}
 #modp .x{position:absolute;right:10px;top:8px;border:0;background:none;font-size:18px;color:var(--muted)}
 #dayp{position:fixed;right:20px;bottom:20px;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(20,30,50,.14);padding:14px 16px;display:none;z-index:40}
 #dayp h3{margin:0 0 8px;font-family:'Fraunces',serif;font-size:16px}
@@ -269,7 +274,7 @@ function render(){ if(!state) return;
     const rec=state.recesos.find(r=>r.inicio<=wE && r.fin>=wS);
     const ferW=days.map(iso).filter(x=>fer[x]);
     const isToday=TODAY>=wS&&TODAY<=wE;
-    h+=`<tr class="${rec?'rec':''} ${isToday?'today':''}" ${isToday?'id="todayrow"':''}><td class="mes fz" data-col="0">${showM?MESES[m]:''}</td>`;
+    h+=`<tr data-w="${wS}" class="${rec?'rec':''} ${isToday?'today':''}" ${isToday?'id="todayrow"':''}><td class="mes fz" data-col="0">${showM?MESES[m]:''}</td>`;
     days.forEach((d,k)=>{const s=iso(d);const dots=(ses[s]||[]).map(c=>`<i style="background:${c}"></i>`).join('');
       h+=`<td class="day fz ${k>4?'we':''} ${fer[s]?'fer':''}" data-col="${k+1}" data-d="${s}" title="${fer[s]||''}"><span class="n">${d.getDate()}</span><span class="dots">${dots}</span></td>`});
     h+=`<td class="sep fz" data-col="8"></td><td class="hito fz fzlast" data-col="9">${rec?rec.nombre:(ferW.length?ferW.map(x=>fer[x]).join(' · '):'')}</td>`;
@@ -296,7 +301,7 @@ function render(){ if(!state) return;
   $('board').innerHTML=h;
   freeze();
   document.querySelectorAll('td.day').forEach(td=>td.onclick=()=>showDay(td));
-  document.querySelectorAll('td.pc.clk').forEach(td=>td.onclick=e=>showMod(td,e));
+  document.querySelectorAll('td.pc.clk').forEach(td=>{td.onclick=e=>{if(justDragged)return;showMod(td,e)};td.onpointerdown=e=>startDrag(td,e)});
 }
 function fmtD(s){const d=parse(s);return `${d.getDate()} ${MESES[d.getMonth()].toLowerCase()}`}
 function esc(t){return String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -307,7 +312,8 @@ function showMod(td,e){
   const rels=(m.relator||'').split(/\s+y\s+|;\s*/).filter(Boolean);
   const relHtml=rels.length?rels.map((r,k)=>`<div class="rel"><span class="av"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><div><b>${esc(r)}</b>${correos[k]?`<a href="mailto:${esc(correos[k])}">${esc(correos[k])}</a><button onclick="navigator.clipboard.writeText('${esc(correos[k])}');toast('Correo copiado')">copiar</button>`:'<span style="font-size:12px;color:var(--muted)">sin correo registrado</span>'}</div></div>`).join('')
     :'<div class="rel" style="color:var(--muted);font-size:12.5px">Sin relator registrado</div>';
-  $('modc').innerHTML=`<div class="k">${esc(p.sigla)} · ${esc(c.cohorte)} · ${esc(m.nombre)}</div><h3>${esc(m.titulo||m.nombre)}</h3><div class="dt">${fmtD(m.inicio)} – ${fmtD(m.fin)}</div>${relHtml}<div class="ss">${ses.length?'Sesiones: '+ses.map(fmtD).join(' · '):'Sin sesiones sincrónicas registradas'}</div>`;
+  $('modc').innerHTML=`<div class="k">${esc(p.sigla)} · ${esc(c.cohorte)} · ${esc(m.nombre)}</div><h3>${esc(m.titulo||m.nombre)}</h3><div class="dt">${fmtD(m.inicio)} – ${fmtD(m.fin)}</div>${relHtml}<div class="ss">${ses.length?'Sesiones: '+ses.map(fmtD).join(' · '):'Sin sesiones sincrónicas registradas'}</div>`+
+    (editing&&isAdmin()?`<div class="acts"><button class="btn sm" onclick="dupMod(${td.dataset.p},${td.dataset.c},${td.dataset.m})">Duplicar</button><button class="btn sm dng" onclick="delMod(this,${td.dataset.p},${td.dataset.c},${td.dataset.m})">Eliminar módulo</button></div>`:'');
   const mp=$('modp');mp.style.setProperty('--mc',p.color);mp.style.display='block';
   const w=300,hgt=mp.offsetHeight;let x=e.clientX+14,y=e.clientY-20;
   if(x+w>innerWidth-12)x=e.clientX-w-14; if(x<12)x=12; if(y+hgt>innerHeight-12)y=innerHeight-hgt-12; if(y<12)y=12;
@@ -403,6 +409,74 @@ async function saveUser(k){const u=users[k];
   const r=await fetch('/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.username,programas:u.programas})});
   const j=await r.json().catch(()=>({}));if(!r.ok)return toast(j.error||'No se pudo guardar');
   toast(`Permisos de ${u.nombre} guardados`)}
+
+// ---- mover y duplicar módulos (solo administrador, en modo edición)
+let drag=null, justDragged=false;
+const shiftISO=(s,n)=>iso(add(parse(s),n));
+const daysBetween=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+function startDrag(td,e){
+  if(!(editing&&isAdmin())||e.button!==0) return;
+  const p=state.programas[+td.dataset.p],c=p.cohortes[+td.dataset.c],m=c.modulos[+td.dataset.m];
+  drag={p:+td.dataset.p,c:+td.dataset.c,m:+td.dataset.m,col:td.cellIndex,w0:td.parentElement.dataset.w,y0:e.clientY,moved:false,tgt:null,ini:m.inicio,fin:m.fin};
+}
+function paintDrag(n){
+  document.querySelectorAll('td.pc.dropt,td.pc.dsrc').forEach(x=>x.classList.remove('dropt','dsrc'));
+  const ni=shiftISO(drag.ini,n), nf=shiftISO(drag.fin,n);
+  document.querySelectorAll('#board tbody tr').forEach(tr=>{const w=tr.dataset.w;if(!w)return;const we=shiftISO(w,6);const td=tr.cells[drag.col];if(!td)return;
+    if(drag.ini<=we&&drag.fin>=w) td.classList.add('dsrc');
+    if(ni<=we&&nf>=w) td.classList.add('dropt')});
+}
+document.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  if(!drag.moved){ if(Math.abs(e.clientY-drag.y0)<6) return; drag.moved=true; document.body.classList.add('dragging'); $('modp').style.display='none'; }
+  e.preventDefault();
+  const b=$('board'),r=b.getBoundingClientRect();
+  if(e.clientY<r.top+70) b.scrollTop-=18; else if(e.clientY>r.bottom-50) b.scrollTop+=18;
+  const el=document.elementFromPoint(e.clientX,e.clientY); const tr=el&&el.closest('#board tbody tr');
+  if(tr&&tr.dataset.w){drag.tgt=tr.dataset.w; paintDrag(daysBetween(drag.w0,drag.tgt))}
+});
+document.addEventListener('pointerup',()=>{
+  if(!drag) return; const d=drag; drag=null; document.body.classList.remove('dragging');
+  document.querySelectorAll('td.pc.dropt,td.pc.dsrc').forEach(x=>x.classList.remove('dropt','dsrc'));
+  if(!d.moved) return; justDragged=true; setTimeout(()=>justDragged=false,0);
+  if(!d.tgt) return; const n=daysBetween(d.w0,d.tgt); if(n) moveMod(d.p,d.c,d.m,n);
+});
+function fitCohort(c,wasFirst,wasLast){
+  c.modulos.sort((a,b)=>a.inicio<b.inicio?-1:1);
+  if(!c.modulos.length) return;
+  const mi=c.modulos.reduce((a,m)=>m.inicio<a?m.inicio:a,c.modulos[0].inicio), mf=c.modulos.reduce((a,m)=>m.fin>a?m.fin:a,c.modulos[0].fin);
+  c.inicio = wasFirst ? mi : (mi<c.inicio?mi:c.inicio);
+  c.cierre = wasLast ? mf : (mf>c.cierre?mf:c.cierre);
+}
+function moveMod(pi,ci,mi,n){
+  const p=state.programas[pi],c=p.cohortes[ci],m=c.modulos[mi];
+  const ni=shiftISO(m.inicio,n), nf=shiftISO(m.fin,n);
+  const clash=c.modulos.find((o,k)=>k!==mi&&o.inicio<=nf&&o.fin>=ni);
+  if(clash) return toast(`No se movió: se cruzaría con ${clash.nombre}`);
+  const fer=new Set(state.feriados.map(f=>f.fecha)); let enFer=0;
+  c.sesiones=[...new Set(c.sesiones.map(s=>{if(s>=m.inicio&&s<=m.fin){const t=shiftISO(s,n);if(fer.has(t))enFer++;return t}return s}))].sort();
+  const wasFirst=m.inicio===c.inicio, wasLast=m.fin===c.cierre;
+  m.inicio=ni; m.fin=nf; fitCohort(c,wasFirst,wasLast);
+  render(); save(`${p.sigla} · ${m.nombre}: ${fmtD(ni)} – ${fmtD(nf)}${enFer?` · ojo: ${enFer} sesión(es) en feriado`:''}`);
+}
+function dupMod(pi,ci,mi){
+  if(!(editing&&isAdmin())) return;
+  const p=state.programas[pi],c=p.cohortes[ci],m=c.modulos[mi];
+  const lastFin=c.modulos.reduce((a,o)=>o.fin>a?o.fin:a,m.fin);
+  const start=shiftISO(lastFin,1), off=daysBetween(m.inicio,start);
+  const copy={...m,nombre:m.nombre+' (copia)',inicio:start,fin:shiftISO(m.fin,off)};
+  c.sesiones=[...new Set([...c.sesiones,...c.sesiones.filter(s=>s>=m.inicio&&s<=m.fin).map(s=>shiftISO(s,off))])].sort();
+  const wasLast=true; c.modulos.push(copy); fitCohort(c,false,wasLast);
+  $('modp').style.display='none'; render(); save(`Copia creada: ${copy.nombre}, ${fmtD(copy.inicio)} – ${fmtD(copy.fin)}. Arrástrala a su lugar.`);
+}
+function delMod(btn,pi,ci,mi){
+  if(!(editing&&isAdmin())) return;
+  if(!btn.dataset.arm){btn.dataset.arm=1;btn.textContent='¿Seguro? Eliminar';return}
+  const p=state.programas[pi],c=p.cohortes[ci],m=c.modulos[mi];
+  const wasFirst=m.inicio===c.inicio, wasLast=m.fin===c.cierre;
+  c.sesiones=c.sesiones.filter(s=>!(s>=m.inicio&&s<=m.fin)); c.modulos.splice(mi,1); fitCohort(c,wasFirst,wasLast);
+  $('modp').style.display='none'; render(); save(`${m.nombre} eliminado`);
+}
 $('yp').onclick=()=>{year--;render()};$('yn').onclick=()=>{year++;render()};
 load();
 </script>
